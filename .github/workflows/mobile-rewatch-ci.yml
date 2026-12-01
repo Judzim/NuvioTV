@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Judzim/NuvioMobile
-          ref: simkl-rewatch-build-25
+          ref: simkl-rewatch-build-26
           path: mobile
 
       - name: Set up Java
