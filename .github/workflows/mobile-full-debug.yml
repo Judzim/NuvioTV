@@ -2,6 +2,9 @@ name: Mobile full debug build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - mobile-full-debug
 
 permissions:
   contents: read
