@@ -1,0 +1,73 @@
+name: Mobile full debug build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-full-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Assemble the fullDebug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out the mobile branch
+        uses: actions/checkout@v6
+        with:
+          repository: Judzim/NuvioMobile
+          ref: simkl-rewatch-build-26
+          path: mobile
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Write runtime properties
+        working-directory: mobile
+        env:
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_APP_NAME: ${{ secrets.SIMKL_APP_NAME }}
+          NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
+          NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
+          NUVIO_SUPABASE_FALLBACK_URL: ${{ secrets.NUVIO_SUPABASE_FALLBACK_URL }}
+          INTRODB_API_URL: ${{ secrets.INTRODB_API_URL }}
+        run: |
+          printf '%s\n' \
+            "SIMKL_CLIENT_ID=${SIMKL_CLIENT_ID}" \
+            "SIMKL_APP_NAME=${SIMKL_APP_NAME:-nuvio}" \
+            "SIMKL_REDIRECT_URI=nuvio://auth/simkl" \
+            "NUVIO_SUPABASE_URL=${NUVIO_SUPABASE_URL}" \
+            "NUVIO_SUPABASE_ANON_KEY=${NUVIO_SUPABASE_ANON_KEY}" \
+            "NUVIO_SUPABASE_FALLBACK_URL=${NUVIO_SUPABASE_FALLBACK_URL}" \
+            "INTRODB_API_URL=${INTRODB_API_URL}" \
+            > local.properties
+
+      - name: Give the debug build its own package and label
+        working-directory: mobile
+        run: |
+          sed -i 's|com\.nuviodebug\.com|com.judzim.nuvio.debug|g' androidApp/build.gradle.kts
+          sed -i 's|<string name="app_name">Nuvio</string>|<string name="app_name">Nuvio Full Debug</string>|' composeApp/src/androidMain/res/values/strings.xml
+          grep -n 'com.judzim.nuvio.debug' androidApp/build.gradle.kts
+          grep -n 'app_name' composeApp/src/androidMain/res/values/strings.xml
+
+      - name: Assemble the fullDebug APK
+        working-directory: mobile
+        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+
+      - name: Upload the fullDebug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-full-debug-apk
+          path: mobile/androidApp/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
